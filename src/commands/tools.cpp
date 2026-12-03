@@ -36,6 +36,8 @@ public:
             std::cout << "    Evaluate and bake transform curves at a new FPS; preserves duration and speed, changes key count\n\n";
             std::cout << "  reinterpret-fps <input.fbx> <output.fbx> <fps> [--zero-start]\n";
             std::cout << "    Retimestamp existing transform keys; preserves keys but changes duration and playback speed\n\n";
+            std::cout << "  upgrade <input.fbx> <output.fbx>\n";
+            std::cout << "    Rewrite any FBX (old 6.x, ASCII) in the current binary FBX format\n\n";
             std::cout << "Examples:\n";
             std::cout << "  tools bone-reset character.fbx\n";
             std::cout << "  tools axis-mender animation.fbx\n";
@@ -61,12 +63,15 @@ public:
         } else if (toolName == "resample") {
             extern int ExecuteResample(const std::vector<std::string>& args);
             return ExecuteResample(toolArgs);
+        } else if (toolName == "upgrade") {
+            extern int ExecuteUpgrade(const std::vector<std::string>& args);
+            return ExecuteUpgrade(toolArgs);
         } else if (toolName == "reinterpret-fps") {
             extern int ExecuteReinterpretFps(const std::vector<std::string>& args);
             return ExecuteReinterpretFps(toolArgs);
         } else {
             std::cerr << "Error: Unknown tool: " << toolName << "\n\n";
-            std::cout << "Available tools: bone-reset, axis-mender, split-skeleton, resample, reinterpret-fps\n";
+            std::cout << "Available tools: bone-reset, axis-mender, split-skeleton, resample, reinterpret-fps, upgrade\n";
             return 1;
         }
     }
