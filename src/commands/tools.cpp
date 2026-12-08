@@ -26,7 +26,7 @@ public:
         if (args.size() < 1) {
             std::cout << "Usage: " << GetUsage() << "\n\n";
             std::cout << "Available tools:\n";
-            std::cout << "  bone-reset <file_or_directory>\n";
+            std::cout << "  bone-reset [--legacy] <file_or_directory>\n";
             std::cout << "    Reset bone rotations and fix hand/hip positions\n\n";
             std::cout << "  axis-mender <input_fbx_file>\n";
             std::cout << "    Retarget animations with coordinate system adjustments\n\n";
