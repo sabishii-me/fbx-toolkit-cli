@@ -38,6 +38,10 @@ public:
             std::cout << "    Retimestamp existing transform keys; preserves keys but changes duration and playback speed\n\n";
             std::cout << "  upgrade <input.fbx> <output.fbx>\n";
             std::cout << "    Rewrite any FBX (old 6.x, ASCII) in the current binary FBX format\n\n";
+            std::cout << "  blendshape-targets <model.fbx>\n";
+            std::cout << "    List top nodes and mesh nodes with blendshape channels as JSON\n\n";
+            std::cout << "  blendshape-anim <input.json> <output.fbx>\n";
+            std::cout << "    Write blendshape animation from JSON on placeholder meshes at the model's node paths\n\n";
             std::cout << "Examples:\n";
             std::cout << "  tools bone-reset character.fbx\n";
             std::cout << "  tools axis-mender animation.fbx\n";
@@ -69,9 +73,15 @@ public:
         } else if (toolName == "reinterpret-fps") {
             extern int ExecuteReinterpretFps(const std::vector<std::string>& args);
             return ExecuteReinterpretFps(toolArgs);
+        } else if (toolName == "blendshape-targets") {
+            extern int ExecuteBlendshapeTargets(const std::vector<std::string>& args);
+            return ExecuteBlendshapeTargets(toolArgs);
+        } else if (toolName == "blendshape-anim") {
+            extern int ExecuteBlendshapeAnim(const std::vector<std::string>& args);
+            return ExecuteBlendshapeAnim(toolArgs);
         } else {
             std::cerr << "Error: Unknown tool: " << toolName << "\n\n";
-            std::cout << "Available tools: bone-reset, axis-mender, split-skeleton, resample, reinterpret-fps, upgrade\n";
+            std::cout << "Available tools: bone-reset, axis-mender, split-skeleton, resample, reinterpret-fps, upgrade, blendshape-targets, blendshape-anim\n";
             return 1;
         }
     }

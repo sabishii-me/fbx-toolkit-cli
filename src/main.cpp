@@ -34,6 +34,7 @@ std::vector<std::unique_ptr<Command>> GetCommands();
 #include "commands/resample.cpp"
 #include "commands/reinterpret_fps.cpp"
 #include "commands/upgrade.cpp"
+#include "commands/blendshape_anim.cpp"
 
 // Export tool execution functions for tools.cpp
 int ExecuteBoneReset(const std::vector<std::string>& args) {
@@ -63,6 +64,16 @@ int ExecuteReinterpretFps(const std::vector<std::string>& args) {
 
 int ExecuteUpgrade(const std::vector<std::string>& args) {
     UpgradeCommand cmd;
+    return cmd.Execute(args);
+}
+
+int ExecuteBlendshapeTargets(const std::vector<std::string>& args) {
+    blendshape_anim::TargetsCommand cmd;
+    return cmd.Execute(args);
+}
+
+int ExecuteBlendshapeAnim(const std::vector<std::string>& args) {
+    blendshape_anim::AnimCommand cmd;
     return cmd.Execute(args);
 }
 

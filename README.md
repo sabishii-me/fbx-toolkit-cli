@@ -60,6 +60,31 @@ fbx-toolkit tools reinterpret-fps slow_motion.fbx corrected_180fps.fbx 180 --zer
 
 `--zero-start` is optional and moves the animation start to `00:00:00`. Both tools write a new file and reject identical input/output paths.
 
+### Blendshape animation for engines
+
+```bash
+# The model's top nodes and every mesh node with blendshape channels (full node path, channel names), as JSON.
+fbx-toolkit tools blendshape-targets character.fbx
+
+# Blendshape (DeformPercent) animation from JSON, on placeholder meshes at the model's node paths.
+fbx-toolkit tools blendshape-anim face.json face.fbx
+```
+
+`blendshape-anim` input:
+
+```json
+{"take": "T1", "startTimecode": "01:00:00:00", "fps": 24, "frames": 100,
+ "topNodes": ["Body", "Armature"],
+ "meshes": [{"path": "Body/Face",
+             "channels": [{"name": "Smile", "keys": [[0, 0.0], [12, 100.0]]}]}]}
+```
+
+It writes every top node and every node down to each mesh node; on each mesh node a one-triangle
+placeholder mesh with a BlendShape deformer, one zero-delta channel per name, and linear DeformPercent
+keys (0-100) at the given frames. Time starts at 0; the start timecode goes into the scene info.
+Unity binds the clip by node path and channel name, so it plays on the real model. Used by AKA Facehub's
+take export.
+
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Design and implementation
