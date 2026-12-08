@@ -13,6 +13,7 @@ private:
     bool fixedRightHandThumb1 = false;
     bool fixedLeftHandThumb1 = false;
     bool fixedHips = false;
+    bool legacyMode = false;
 
     std::string GetTimestamp() {
         auto now = std::chrono::system_clock::now();
@@ -30,6 +31,64 @@ private:
         return ss.str();
     }
 
+    // Writes one key per component at startTime. Creates the curve if asked to.
+    static void KeyVector(FbxPropertyT<FbxDouble3>& prop, FbxAnimLayer* animLayer,
+                          const FbxTime& startTime, const FbxDouble3& value, bool create) {
+        const char* comps[3] = { FBXSDK_CURVENODE_COMPONENT_X,
+                                 FBXSDK_CURVENODE_COMPONENT_Y,
+                                 FBXSDK_CURVENODE_COMPONENT_Z };
+        for (int c = 0; c < 3; ++c) {
+            FbxAnimCurve* curve = prop.GetCurve(animLayer, comps[c], create);
+            if (!curve) continue;
+            curve->KeyModifyBegin();
+            FbxAnimCurveKey key;
+            key.Set(startTime, (float)value[c]);
+            curve->KeyAdd(startTime, key);
+            curve->KeyModifyEnd();
+        }
+    }
+
+    // Default mode: frame 0 becomes the skeleton definition pose.
+    //
+    // Motive (and most mocap exporters) store the skeleton definition in the
+    // static Lcl Translation / Lcl Rotation of each Model node, while the
+    // animation curves hold the actor's motion. Frame 0 of a Motive take is the
+    // actor, not a T-pose, so Unity's "Create From This Model" would build the
+    // Avatar from whatever the actor was doing. We key frame 0 with the static
+    // (definition) values for every bone, including the full Hips translation
+    // (so hip height is the real definition height, not the actor's frame-0
+    // height), and we leave the static values untouched so the file stays
+    // consistent and the tool is idempotent.
+    void ResetToDefinition(FbxNode* node, FbxAnimLayer* animLayer, FbxTime& startTime) {
+        if (!node) return;
+
+        if (node != node->GetScene()->GetRootNode()) {
+            // Read the static (definition) values before anything else.
+            FbxDouble3 defR = node->LclRotation.Get();
+            FbxDouble3 defT = node->LclTranslation.Get();
+
+            // Rotation: always key (create the curve if missing) to pin frame 0.
+            KeyVector(node->LclRotation, animLayer, startTime, defR, true);
+
+            // Translation: key only where it is animated, except Hips, which
+            // must always carry the definition height at frame 0.
+            bool isHips = strcmp(node->GetName(), "Hips") == 0;
+            KeyVector(node->LclTranslation, animLayer, startTime, defT, isHips);
+
+            if (isHips) {
+                fixedHips = true;
+                printf("  Hips definition T = (%.3f, %.3f, %.3f)\n", defT[0], defT[1], defT[2]);
+            }
+        }
+
+        for (int i = 0; i < node->GetChildCount(); ++i) {
+            ResetToDefinition(node->GetChild(i), animLayer, startTime);
+        }
+    }
+
+    // Legacy mode (--legacy): the original behaviour. Zero rotations, fixed
+    // thumbs, Hips X/Z = 0 with the actor's frame-0 height. Overwrites the static
+    // values, so running it twice is not idempotent.
     void ResetBoneRotations(FbxNode* node, FbxAnimLayer* animLayer, FbxTime& startTime) {
         if (!node) return;
 
@@ -47,33 +106,7 @@ private:
             resetRotationValue = FbxVector4(45.0, -45.0, 0.0);
         }
         node->LclRotation = resetRotationValue;
-
-        FbxAnimCurve* curve = node->LclRotation.GetCurve(animLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-        if (curve) {
-            curve->KeyModifyBegin();
-            FbxAnimCurveKey key;
-            key.Set(startTime, (float)node->LclRotation.Get()[0]);
-            curve->KeyAdd(startTime, key);
-            curve->KeyModifyEnd();
-        }
-
-        curve = node->LclRotation.GetCurve(animLayer, FBXSDK_CURVENODE_COMPONENT_Y, true);
-        if (curve) {
-            curve->KeyModifyBegin();
-            FbxAnimCurveKey key;
-            key.Set(startTime, (float)node->LclRotation.Get()[1]);
-            curve->KeyAdd(startTime, key);
-            curve->KeyModifyEnd();
-        }
-
-        curve = node->LclRotation.GetCurve(animLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-        if (curve) {
-            curve->KeyModifyBegin();
-            FbxAnimCurveKey key;
-            key.Set(startTime, (float)node->LclRotation.Get()[2]);
-            curve->KeyAdd(startTime, key);
-            curve->KeyModifyEnd();
-        }
+        KeyVector(node->LclRotation, animLayer, startTime, node->LclRotation.Get(), true);
 
         if(strcmp(node->GetName(), "Hips") == 0) {
             FbxVector4 localT = localTransform.GetT();
@@ -82,22 +115,16 @@ private:
             localTransform.SetT(localT);
             node->LclTranslation = localT;
 
-            curve = node->LclTranslation.GetCurve(animLayer, FBXSDK_CURVENODE_COMPONENT_X, true);
-            if (curve) {
-                curve->KeyModifyBegin();
-                FbxAnimCurveKey key;
-                key.Set(startTime, 0.0f);
-                curve->KeyAdd(startTime, key);
-                curve->KeyModifyEnd();
-            }
-
-            curve = node->LclTranslation.GetCurve(animLayer, FBXSDK_CURVENODE_COMPONENT_Z, true);
-            if (curve) {
-                curve->KeyModifyBegin();
-                FbxAnimCurveKey key;
-                key.Set(startTime, 0.0f);
-                curve->KeyAdd(startTime, key);
-                curve->KeyModifyEnd();
+            const char* xz[2] = { FBXSDK_CURVENODE_COMPONENT_X, FBXSDK_CURVENODE_COMPONENT_Z };
+            for (int c = 0; c < 2; ++c) {
+                FbxAnimCurve* curve = node->LclTranslation.GetCurve(animLayer, xz[c], true);
+                if (curve) {
+                    curve->KeyModifyBegin();
+                    FbxAnimCurveKey key;
+                    key.Set(startTime, 0.0f);
+                    curve->KeyAdd(startTime, key);
+                    curve->KeyModifyEnd();
+                }
             }
             fixedHips = true;
         }
@@ -140,7 +167,10 @@ private:
             if (!animLayer) continue;
 
             startTime = animStack->GetLocalTimeSpan().GetStart();
-            ResetBoneRotations(scene->GetRootNode(), animLayer, startTime);
+            if (legacyMode)
+                ResetBoneRotations(scene->GetRootNode(), animLayer, startTime);
+            else
+                ResetToDefinition(scene->GetRootNode(), animLayer, startTime);
         }
 
         FbxExporter* exporter = FbxExporter::Create(sdkManager, "");
@@ -150,7 +180,8 @@ private:
             return false;
         }
 
-        if (!fixedHips || !fixedLeftHandThumb1 || !fixedRightHandThumb1 || !exporter->Export(scene)) {
+        bool thumbsOk = !legacyMode || (fixedLeftHandThumb1 && fixedRightHandThumb1);
+        if (!fixedHips || !thumbsOk || !exporter->Export(scene)) {
             printf("Failed to fix file:  %s\n", filePath.c_str());
         } else {
             printf("Finished to fix file:  %s\n", filePath.c_str());
@@ -178,20 +209,25 @@ public:
     }
 
     const char* GetDescription() const override {
-        return "Reset bone rotations and fix hand/hip positions in FBX files";
+        return "Key frame 0 with the skeleton definition pose (static Lcl values), for Humanoid avatar creation. --legacy restores the old zero-rotation reset";
     }
 
     const char* GetUsage() const override {
-        return "bone-reset <file_or_directory>";
+        return "bone-reset [--legacy] <file_or_directory>";
     }
 
     int Execute(const std::vector<std::string>& args) override {
-        if (args.empty()) {
+        std::vector<std::string> positional;
+        for (const auto& a : args) {
+            if (a == "--legacy") legacyMode = true;
+            else positional.push_back(a);
+        }
+        if (positional.empty()) {
             std::cerr << "Usage: " << GetUsage() << std::endl;
             return -1;
         }
 
-        std::string targetPath = args[0];
+        std::string targetPath = positional[0];
         std::string timestamp = GetTimestamp();
 
         fs::path reportPath;

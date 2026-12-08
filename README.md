@@ -40,7 +40,8 @@ fbx-toolkit resources character.fbx/meshes
 fbx-toolkit resources character.fbx/skeleton
 
 # Modify FBX files
-fbx-toolkit tools bone-reset input.fbx output.fbx
+fbx-toolkit tools bone-reset input.fbx            # in place: frame 0 = skeleton definition pose
+fbx-toolkit tools bone-reset --legacy input.fbx   # old zero-rotation reset
 fbx-toolkit tools split-skeleton input.fbx output_dir/
 ```
 
